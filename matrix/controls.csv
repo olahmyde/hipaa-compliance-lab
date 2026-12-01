@@ -1,0 +1,13 @@
+id,requirement,nist_csf,evidence
+164.308(a)(1)(ii)(A),Risk analysis: know every system that holds ePHI and the risks to it,ID.AM / ID.RA,manual
+164.308(a)(1)(ii)(B),Risk management: apply security measures that reduce risks to a reasonable level,ID.RA / PR.PS,automated
+164.308(a)(5)(ii)(B),Protection from malicious software,DE.CM / PR.PS,manual
+164.308(a)(7)(ii)(A),Data backup plan: keep retrievable exact copies of ePHI,PR.DS,manual
+164.310(a)(1),Facility access controls: limit physical access to systems and the rooms they are in,PR.AA,manual
+164.310(d)(1),Device and media controls: track and safely dispose of hardware and media holding ePHI,ID.AM / PR.DS,manual
+164.312(a)(1),Access control: only authorized people and software can reach ePHI,PR.AA,automated
+164.312(a)(2)(iv),Encryption and decryption of ePHI at rest,PR.DS,manual
+164.312(b),Audit controls: record and examine activity in systems holding ePHI,DE.CM / PR.PS,manual
+164.312(c)(1),Integrity: protect ePHI from improper change or destruction,PR.DS,automated
+164.312(d),Person or entity authentication: verify who is seeking access,PR.AA,automated
+164.312(e)(1),Transmission security: protect ePHI sent over a network,PR.DS,automated

@@ -1,0 +1,37 @@
+key,control_id,why
+cwe-319,164.312(e)(1),Cleartext transmission of sensitive data
+cwe-311,164.312(e)(1),Missing encryption of sensitive data
+cwe-326,164.312(e)(1),Inadequate encryption strength (weak TLS)
+cwe-327,164.312(e)(1),Broken or risky crypto algorithm
+cwe-295,164.312(e)(1),Improper certificate validation (self-signed or expired cert)
+cwe-614,164.312(e)(1),Session cookie sent without the Secure flag
+cwe-523,164.312(e)(1),Credentials sent unprotected
+tag:ssl,164.312(e)(1),Nuclei SSL/TLS template
+tag:tls,164.312(e)(1),Nuclei SSL/TLS template
+cwe-284,164.312(a)(1),Improper access control
+cwe-285,164.312(a)(1),Improper authorization
+cwe-306,164.312(a)(1),Missing authentication for a critical function
+cwe-1392,164.312(a)(1),Use of default credentials
+cwe-798,164.312(a)(1),Hard-coded credentials
+cwe-200,164.312(a)(1),Sensitive information exposed to an unauthorized actor
+cwe-538,164.312(a)(1),Sensitive information in an externally accessible file
+tag:default-login,164.312(a)(1),Nuclei default-login template
+tag:unauth,164.312(a)(1),Nuclei unauthenticated-access template
+tag:exposure,164.312(a)(1),Nuclei exposure template
+cwe-287,164.312(d),Improper authentication
+cwe-307,164.312(d),No limit on failed login attempts
+cwe-521,164.312(d),Weak password requirements
+cwe-384,164.312(d),Session fixation
+cwe-613,164.312(d),Insufficient session expiration
+cwe-1004,164.312(d),Session cookie without the HttpOnly flag
+cwe-79,164.312(c)(1),Cross-site scripting
+cwe-89,164.312(c)(1),SQL injection
+cwe-352,164.312(c)(1),Cross-site request forgery
+cwe-434,164.312(c)(1),Unrestricted file upload
+cwe-20,164.312(c)(1),Improper input validation
+cwe-693,164.308(a)(1)(ii)(B),Protection mechanism failure (e.g. missing Content-Security-Policy)
+cwe-1021,164.308(a)(1)(ii)(B),Clickjacking (missing anti-framing header)
+cwe-497,164.308(a)(1)(ii)(B),System information exposed (e.g. server version banner)
+cwe-525,164.308(a)(1)(ii)(B),Sensitive pages cached by the browser
+cwe-16,164.308(a)(1)(ii)(B),Configuration weakness
+tag:misconfig,164.308(a)(1)(ii)(B),Nuclei misconfiguration template

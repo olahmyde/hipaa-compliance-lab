@@ -1,0 +1,5 @@
+{"template-id":"openemr-default-login","matched-at":"http://localhost:8081/interface/login/login.php","info":{"name":"OpenEMR Default Login","severity":"high","tags":["default-login","openemr"],"classification":{"cwe-id":["cwe-1392"]}}}
+{"template-id":"orthanc-unauth","matched-at":"http://localhost:8042/app/explorer.html","info":{"name":"Orthanc Unauthenticated Access","severity":"high","tags":["unauth","orthanc","dicom"]}}
+{"template-id":"self-signed-ssl","matched-at":"localhost:8443","info":{"name":"Self Signed SSL Certificate","severity":"low","tags":["ssl","tls","self-signed"],"classification":{"cwe-id":["CWE-295"]}}}
+{"template-id":"tech-detect","matched-at":"http://localhost:8080/fhir","info":{"name":"Wappalyzer Technology Detection","severity":"info","tags":["tech","discovery"]}}
+not json, the reader should skip this line

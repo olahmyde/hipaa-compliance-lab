@@ -1,0 +1,74 @@
+# Simulated hospital network for a HIPAA compliance lab.
+#
+# !! INTENTIONALLY INSECURE. LAB USE ONLY. !!
+# Every service below is misconfigured on purpose so the scanners have something to find.
+# All ports are bound to 127.0.0.1, so nothing is reachable from your Wi-Fi or the internet.
+# Never put real patient data in here.
+#
+# Start:  docker compose up -d
+# Scan:   docker compose --profile scan run --rm zap
+# Stop:   docker compose down        (add -v to also delete the databases)
+
+name: hospital-lab
+
+services:
+  # ---- EHR: electronic health records and patient portal ----
+  ehr-db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root            # weak on purpose (finding: weak credentials)
+    volumes:
+      - ehr-db:/var/lib/mysql
+
+  openemr:
+    image: openemr/openemr:8.5.0
+    restart: unless-stopped
+    depends_on:
+      - ehr-db
+    environment:
+      MYSQL_HOST: ehr-db                   # the database service name above: Docker's internal DNS resolves it
+      MYSQL_ROOT_PASS: root
+      MYSQL_USER: openemr
+      MYSQL_PASS: openemr
+      OE_USER: admin                       # default admin login left in place on purpose
+      OE_PASS: pass
+    ports:
+      - "127.0.0.1:8081:80"                # plain HTTP, no encryption (finding: transmission security)
+      - "127.0.0.1:8443:443"               # HTTPS with a self-signed certificate
+    volumes:
+      - ehr-sites:/var/www/localhost/htdocs/openemr/sites
+
+  # ---- PACS: radiology image server, speaks DICOM ----
+  pacs:
+    image: orthancteam/orthanc:latest      # check Docker Hub for a release tag and pin it (lesson 1)
+    restart: unless-stopped
+    environment:
+      ORTHANC__NAME: "Radiology PACS"
+      ORTHANC__AUTHENTICATION_ENABLED: "false"   # anyone can browse images (finding: access control)
+      ORTHANC__REMOTE_ACCESS_ALLOWED: "true"
+    ports:
+      - "127.0.0.1:8042:8042"              # web viewer and REST API
+      - "127.0.0.1:4242:4242"              # DICOM protocol, unencrypted
+
+  # ---- FHIR: health-data exchange API between systems ----
+  fhir:
+    image: hapiproject/hapi:v9.0.0-1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"              # API at http://localhost:8080/fhir, no authentication
+
+  # ---- Scanner: OWASP ZAP baseline (passive) scan of the EHR ----
+  # Only runs when asked: docker compose --profile scan run --rm zap
+  zap:
+    image: ghcr.io/zaproxy/zaproxy:stable
+    profiles: ["scan"]
+    depends_on:
+      - openemr
+    volumes:
+      - ../reports:/zap/wrk:rw             # the report lands in hipaa-compliance-lab/reports/
+    command: zap-baseline.py -t http://openemr -J zap-openemr.json -I
+
+volumes:
+  ehr-db:
+  ehr-sites:

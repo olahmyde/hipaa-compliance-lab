@@ -1,0 +1,3 @@
+control_id,status,evidence
+164.308(a)(1)(ii)(A),Partially met,"Asset inventory from nmap (reports/inventory.txt). No written risk analysis yet."
+164.310(a)(1),Not applicable (lab),"Simulated network with no physical facility. In a real hospital: badge logs, locked server rooms, visitor sign-in."

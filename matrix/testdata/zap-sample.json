@@ -1,0 +1,8 @@
+{"@version":"2.16.0","site":[{"@name":"http://openemr","alerts":[
+ {"pluginid":"10020","alert":"Missing Anti-clickjacking Header","riskcode":"2","cweid":"1021"},
+ {"pluginid":"10010","alert":"Cookie No HttpOnly Flag","riskcode":"1","cweid":"1004"},
+ {"pluginid":"10036","alert":"Server Leaks Version Information via \"Server\" HTTP Response Header Field","riskcode":"1","cweid":"497"},
+ {"pluginid":"10109","alert":"Modern Web Application","riskcode":"0","cweid":"-1"},
+ {"pluginid":"90004","alert":"Insufficient Site Isolation Against Spectre Vulnerability","riskcode":"1","cweid":"693"},
+ {"pluginid":"10049","alert":"Storable and Cacheable Content <script>alert(1)</script>","riskcode":"0","cweid":"524"}
+]}]}
