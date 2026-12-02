@@ -32,7 +32,7 @@ Each control ends up with one of these statuses:
 
 ## Quick start
 
-Requires Docker Desktop, Go 1.22+, nmap and Nuclei (`brew install nmap nuclei`).
+Requires Docker Desktop or Podman (see [Docker or Podman](#docker-or-podman)), Go 1.22+, nmap and Nuclei (`brew install nmap nuclei`).
 
 ```bash
 cd lab && docker compose up -d
@@ -51,6 +51,63 @@ cd matrix && go run . -nuclei ../reports/nuclei.jsonl -zap ../reports/zap-openem
 ```
 
 The step-by-step walkthrough, with what every command does and why, is in [docs/LESSONS.md](docs/LESSONS.md).
+
+## Planted weaknesses: check them yourself
+
+Before trusting any scanner, confirm each finding by hand. This shows which findings are real (true positives), which are noise (false positives), and what the scanners miss (false negatives). Start the lab first (`cd lab && docker compose up -d`).
+
+| # | Planted weakness | How to check it yourself | What you should see | HIPAA control |
+| --- | --- | --- | --- | --- |
+| 1 | PACS has no login | `curl -s http://localhost:8042/system`, then open http://localhost:8042 | Server details with no password prompt | 164.312(a)(1) access control |
+| 2 | EHR default admin password | Log in at http://localhost:8081 with `admin` / `pass` | You're in as administrator | 164.312(a)(1), 164.312(d) authentication |
+| 3 | EHR login over plain HTTP | Run `sudo tcpdump -i lo0 -A port 8081`, then log in from a browser | The password in readable text | 164.312(e)(1) transmission security |
+| 4 | Self-signed certificate on 8443 | `openssl s_client -connect localhost:8443 </dev/null 2>/dev/null \| openssl x509 -noout -subject -issuer -dates` | Subject and issuer are the same | 164.312(e)(1) |
+| 5 | TLS versions and ciphers | `nmap --script ssl-enum-ciphers -p 8443 127.0.0.1` | Enabled TLS versions and a grade per cipher | 164.312(e)(1) |
+| 6 | DICOM unencrypted | `nmap -sV -p 4242 127.0.0.1` | A DICOM service with no TLS | 164.312(e)(1) |
+| 7 | FHIR API readable with no login | `curl -s http://localhost:8080/fhir/Patient` | A response, no token asked for | 164.312(a)(1), 164.312(d) |
+| 8 | FHIR API writable with no login | The `POST` command below | `201`: anyone can create records | 164.312(c)(1) integrity |
+| 9 | Weak database root password | `cd lab && docker compose exec ehr-db mariadb -uroot -proot -e "select user();"` | You're in as root | 164.312(a)(1) |
+| 10 | Missing security headers, cookie flags, version leak | `curl -sI http://localhost:8081/interface/login/login.php` | No `X-Frame-Options` or `Content-Security-Policy`, cookies without `Secure`/`HttpOnly`, a `Server:` version | 164.308(a)(1)(ii)(B), 164.312(d) |
+
+Row 8 creates a fake patient:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8080/fhir/Patient -H "Content-Type: application/fhir+json" -d '{"resourceType":"Patient","name":[{"family":"Testpatient","given":["Lab"]}]}'
+```
+
+Notes:
+- **Row 3** is why HIPAA requires transmission security: anyone on the network path sees what `tcpdump` shows. The capture uses `lo0`, the loopback interface, because the lab only listens on localhost.
+- **Row 9** is real but lower risk: the database has no port open to the host, so only the EHR container can reach it. Network segmentation is acting as a **compensating control**.
+- Rows 3 and 9 are the ones scanners are most likely to miss. That gap is why the matrix keeps manual evidence alongside scan results.
+
+## Docker or Podman
+
+The lab runs on either. Podman is a container engine with the same commands as Docker.
+
+**Why some security teams prefer Podman:**
+- **No daemon.** Docker runs a background service (`dockerd`) as root. Anyone who can talk to its socket, `/var/run/docker.sock`, effectively has root on the host. Podman starts each container as an ordinary process, so there is no always-on root service to attack.
+- **Rootless by default.** Podman runs containers as your user. If an attacker escapes a container, they land as an unprivileged user, not root.
+
+**The fair caveats:**
+- Docker also has a rootless mode. It just isn't the default.
+- On a Mac, both run containers inside a Linux virtual machine (Docker Desktop's VM, or `podman machine`). That VM is already a strong boundary between containers and macOS, so the difference matters more on Linux servers than on a laptop.
+- Rootless containers can't use ports below 1024 without extra setup. This lab only uses ports above 1024, so it works as is.
+
+To use Podman instead:
+
+```bash
+brew install podman podman-compose
+```
+
+```bash
+podman machine init && podman machine start
+```
+
+```bash
+cd lab && podman compose up -d
+```
+
+Swap `docker` for `podman` in any command in this README or in [docs/LESSONS.md](docs/LESSONS.md).
 
 ## Regulations and references
 
