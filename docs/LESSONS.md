@@ -35,6 +35,14 @@ What each one is:
 
 OpenEMR installs itself on first start, which can take 3 to 5 minutes. Follow along with `docker compose logs -f openemr` and press Ctrl+C to stop watching.
 
+**Fill it with a fictional hospital:**
+
+```bash
+sh seed/seed.sh
+```
+
+This creates Harbor Point General Hospital with six synthetic patients in the FHIR API and three synthetic X-rays in the PACS. Open `seed/seed.sh` and notice what it never needed: a password or a token. Writing patient records with no login is itself a finding (row 8 in the README checklist). `seed/make_dicom.py` builds each X-ray file byte by byte, which is a good look at what a DICOM file actually contains: an image plus the patient's name, ID and birth date.
+
 **Why ports start with `127.0.0.1`:** binding to localhost means only your Mac can reach these deliberately vulnerable apps, not anyone else on your Wi-Fi. That's network segmentation in one line, and it's how you keep a vulnerable lab from becoming a real risk.
 
 **Check one thing:** the compose file uses `orthancteam/orthanc:latest`. Look up the current release tag on Docker Hub and pin it, e.g. `orthancteam/orthanc:25.x.x`. Pinning means your lab is the same every time you rebuild it. That's change control, which is Security+ objective 1.3.

@@ -4,6 +4,42 @@ A simulated hospital network, assessed against the HIPAA Security Rule. Vulnerab
 
 > **Intentionally vulnerable. Lab use only.** Every service is misconfigured on purpose and bound to `127.0.0.1`. Use synthetic data only, never real patient information. Only scan systems you own or have written permission to test.
 
+## Meet the hospital
+
+**Harbor Point General Hospital** is a fictional mid-sized hospital. Its patients, staff and records are synthetic. The network is typical of a real one:
+- **Clinicians** use the EHR to chart visits and look up patients.
+- **Radiology** keeps X-rays in a PACS image server.
+- **Partner systems** (labs, pharmacies, insurers) pull records through a FHIR API.
+
+Each system was set up the quick way. That's how most real breaches start.
+
+```mermaid
+flowchart LR
+  staff([Clinicians and front desk]) -->|HTTP :8081, HTTPS :8443| ehr[OpenEMR<br>EHR]
+  ehr --> db[(MariaDB<br>patient records)]
+  modality([X-ray machines]) -->|DICOM :4242| pacs[Orthanc<br>Radiology PACS]
+  viewers([Radiologists]) -->|HTTP :8042| pacs
+  partners([Labs, pharmacies, insurers]) -->|HTTP :8080| fhir[HAPI FHIR<br>health-data API]
+  scanners{{nmap, Nuclei, OWASP ZAP}} -.->|assessment| ehr & pacs & fhir
+```
+
+`lab/seed/seed.sh` fills it with six synthetic patients and three synthetic X-rays. Every name, ID, birth date and phone number is made up; 555-01xx numbers are reserved for fiction.
+
+### What an attacker would see
+
+| | |
+| --- | --- |
+| ![OpenEMR login page served over plain HTTP](docs/screenshots/ehr-login.png) | ![OpenEMR logged in as Administrator using the default admin and pass credentials](docs/screenshots/ehr-logged-in-default-password.png) |
+| **EHR login over plain HTTP.** The password crosses the network unencrypted. 164.312(e)(1) | **Logged in as Administrator with `admin` / `pass`,** the install default. 164.312(a)(1), (d) |
+| ![Orthanc PACS listing three patients' chest X-ray studies with no login](docs/screenshots/pacs-no-login.png) | ![FHIR API returning patient names, phone numbers and birth dates](docs/screenshots/fhir-patients-no-login.png) |
+| **Radiology PACS with no login.** Anyone can browse patients' names, IDs, birth dates and images. 164.312(a)(1) | **FHIR API with no authentication.** It returns names, phone numbers and birth dates to anyone who asks. 164.312(a)(1), (d) |
+
+### The result: a compliance matrix
+
+![Compliance matrix with each HIPAA safeguard, its evidence type and its status](docs/screenshots/compliance-matrix.png)
+
+This matrix was generated from the test sample data in `matrix/testdata`. Running the real scans produces the same report for the live lab.
+
 ## What's in it
 
 | Part | Tools | HIPAA tie-in |
@@ -36,6 +72,10 @@ Requires Docker Desktop or Podman (see [Docker or Podman](#docker-or-podman)), G
 
 ```bash
 cd lab && docker compose up -d
+```
+
+```bash
+cd lab && sh seed/seed.sh
 ```
 
 ```bash
