@@ -94,31 +94,14 @@ The step-by-step walkthrough, with what every command does and why, is in [docs/
 
 ## Planted weaknesses: check them yourself
 
-Before trusting any scanner, confirm each finding by hand. This shows which findings are real (true positives), which are noise (false positives), and what the scanners miss (false negatives). Start the lab first (`cd lab && docker compose up -d`).
+Before trusting any scanner, confirm each finding by hand. That separates true positives, false positives and the things scanners miss.
 
-| # | Planted weakness | How to check it yourself | What you should see | HIPAA control |
-| --- | --- | --- | --- | --- |
-| 1 | PACS has no login | `curl -s http://localhost:8042/system`, then open http://localhost:8042 | Server details with no password prompt | 164.312(a)(1) access control |
-| 2 | EHR default admin password | Log in at http://localhost:8081 with `admin` / `pass` | You're in as administrator | 164.312(a)(1), 164.312(d) authentication |
-| 3 | EHR login over plain HTTP | Run `sudo tcpdump -i lo0 -A port 8081`, then log in from a browser | The password in readable text | 164.312(e)(1) transmission security |
-| 4 | Self-signed certificate on 8443 | `openssl s_client -connect localhost:8443 </dev/null 2>/dev/null \| openssl x509 -noout -subject -issuer -dates` | Subject and issuer are the same | 164.312(e)(1) |
-| 5 | TLS versions and ciphers | `nmap --script ssl-enum-ciphers -p 8443 127.0.0.1` | Enabled TLS versions and a grade per cipher | 164.312(e)(1) |
-| 6 | DICOM unencrypted | `nmap -sV -p 4242 127.0.0.1` | A DICOM service with no TLS | 164.312(e)(1) |
-| 7 | FHIR API readable with no login | `curl -s http://localhost:8080/fhir/Patient` | A response, no token asked for | 164.312(a)(1), 164.312(d) |
-| 8 | FHIR API writable with no login | The `POST` command below | `201`: anyone can create records | 164.312(c)(1) integrity |
-| 9 | Weak database root password | `cd lab && docker compose exec ehr-db mariadb -uroot -proot -e "select user();"` | You're in as root | 164.312(a)(1) |
-| 10 | Missing security headers, cookie flags, version leak | `curl -sI http://localhost:8081/interface/login/login.php` | No `X-Frame-Options` or `Content-Security-Policy`, cookies without `Secure`/`HttpOnly`, a `Server:` version | 164.308(a)(1)(ii)(B), 164.312(d) |
+**[docs/CHECKLIST.md](docs/CHECKLIST.md)** lists every planted weakness, each with:
+- the command to confirm it
+- what you should see
+- the HIPAA control it breaks
 
-Row 8 creates a fake patient:
-
-```bash
-curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8080/fhir/Patient -H "Content-Type: application/fhir+json" -d '{"resourceType":"Patient","name":[{"family":"Testpatient","given":["Lab"]}]}'
-```
-
-Notes:
-- **Row 3** is why HIPAA requires transmission security: anyone on the network path sees what `tcpdump` shows. The capture uses `lo0`, the loopback interface, because the lab only listens on localhost.
-- **Row 9** is real but lower risk: the database has no port open to the host, so only the EHR container can reach it. Network segmentation is acting as a **compensating control**.
-- Rows 3 and 9 are the ones scanners are most likely to miss. That gap is why the matrix keeps manual evidence alongside scan results.
+It covers the hospital network: the open PACS, the default EHR password, cleartext logins, a self-signed certificate, unencrypted DICOM, the open FHIR API, the weak database password and missing security headers.
 
 ## Docker or Podman
 
