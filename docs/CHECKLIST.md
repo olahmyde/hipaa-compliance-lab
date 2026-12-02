@@ -67,6 +67,46 @@ Start the lab first: `cd lab && docker compose up -d`, then `sh seed/seed.sh`.
   - Expect: no `X-Frame-Options` or `Content-Security-Policy` header, cookies without `Secure` or `HttpOnly`, and a `Server:` header revealing a version
   - HIPAA: 164.308(a)(1)(ii)(B) risk management, 164.312(d)
 
+## Cloud account (Floci)
+
+Run `cd lab && sh cloud/setup.sh` first, and set the variables from Lesson 7, step 2, in your terminal.
+
+- [ ] **11. Backup bucket is public**
+  - Check: `aws s3api get-bucket-policy-status --bucket harbor-point-backups`
+  - Expect: `"IsPublic": true`
+  - HIPAA: 164.312(a)(1) access control
+
+- [ ] **12. Anyone can download the patient backup**
+  - Check: `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4566/harbor-point-backups/nightly/2026-12-01/patients.json`
+  - Expect: `200`, with no credentials sent
+  - HIPAA: 164.312(a)(1). In real life this is a reportable breach under the HITECH Breach Notification Rule.
+
+- [ ] **13. Backups can be overwritten or deleted**
+  - Check: `aws s3api get-bucket-versioning --bucket harbor-point-backups`
+  - Expect: an empty response (versioning was never enabled)
+  - HIPAA: 164.308(a)(7)(ii)(A) data backup plan
+
+- [ ] **14. Service account with full admin rights**
+  - Check: `aws iam get-user-policy --user-name backup-svc --policy-name do-everything`
+  - Expect: `"Action": "*"` and `"Resource": "*"`
+  - HIPAA: 164.312(a)(1), least privilege
+
+- [ ] **15. Admin console login without MFA**
+  - Check: `aws iam list-mfa-devices --user-name it-admin`
+  - Expect: an empty `MFADevices` list
+  - HIPAA: 164.312(d) authentication
+
+- [ ] **16. Encryption key never rotated**
+  - Check: `aws kms get-key-rotation-status --key-id $(aws kms describe-key --key-id alias/harbor-point-phi --query KeyMetadata.KeyId --output text)`
+  - Expect: `"KeyRotationEnabled": false`
+  - Why the nested command: this call only accepts a key ID, not an alias. `describe-key` turns the alias into the ID first.
+  - HIPAA: 164.312(a)(2)(iv) encryption at rest
+
+- [ ] **17. No audit trail kept**
+  - Check: `aws cloudtrail describe-trails`
+  - Expect: `"trailList": []`
+  - HIPAA: 164.312(b) audit controls
+
 ## Scanner comparison
 
 After Lessons 3 and 4, go back through the list:

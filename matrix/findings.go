@@ -117,6 +117,44 @@ func readZAP(path string) ([]Finding, error) {
 	return findings, nil
 }
 
+// ---------- Cloud checks (lab/cloud/check.sh) ----------
+
+// cloudLine matches one line written by check.sh. Its fields already match Finding,
+// so this reader is the simplest of the three: decode, lower-case, keep.
+type cloudLine struct {
+	Tool     string   `json:"tool"`
+	Name     string   `json:"name"`
+	Severity string   `json:"severity"`
+	Location string   `json:"location"`
+	Tags     []string `json:"tags"`
+}
+
+// readCloud reads the JSON Lines file written by lab/cloud/check.sh.
+func readCloud(path string) ([]Finding, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	var findings []Finding
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		var c cloudLine
+		if err := json.Unmarshal(scanner.Bytes(), &c); err != nil {
+			continue // skip blank or broken lines
+		}
+		findings = append(findings, Finding{
+			Tool:     c.Tool,
+			Name:     c.Name,
+			Severity: strings.ToLower(c.Severity),
+			Location: c.Location,
+			Tags:     lowerAll(c.Tags),
+		})
+	}
+	return findings, scanner.Err()
+}
+
 // lowerAll returns a copy of the list with every item in lower case, so "CWE-79" matches "cwe-79".
 func lowerAll(items []string) []string {
 	var out []string

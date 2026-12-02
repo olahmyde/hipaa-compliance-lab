@@ -86,3 +86,29 @@ func TestHTMLEscapesScannerText(t *testing.T) {
 		t.Error("scanner text reached the page unescaped: that's an XSS hole")
 	}
 }
+
+func TestCloudFindings(t *testing.T) {
+	cloud, err := readCloud("testdata/cloud-sample.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cloud) != 10 {
+		t.Errorf("cloud findings = %d, want 10", len(cloud))
+	}
+
+	controls, _ := loadControls("controls.csv")
+	mapping, _ := loadMapping("mapping.csv")
+	rows, unmapped := buildMatrix(controls, mapping, nil, cloud)
+	if len(unmapped) != 0 {
+		t.Errorf("every cloud finding should map to a control, %d didn't: %v", len(unmapped), unmapped)
+	}
+	// The cloud checks turn three manual-only controls into ones with real evidence.
+	for _, r := range rows {
+		switch r.ID {
+		case "164.308(a)(7)(ii)(A)", "164.312(a)(2)(iv)", "164.312(b)":
+			if r.Status != "Not met" {
+				t.Errorf("%s: status %q, want Not met from the cloud findings", r.ID, r.Status)
+			}
+		}
+	}
+}

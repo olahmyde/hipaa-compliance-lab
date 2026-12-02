@@ -1,6 +1,6 @@
 // Command matrix builds a HIPAA Security Rule compliance matrix from Nuclei and OWASP ZAP results.
 //
-//	go run . -nuclei ../reports/nuclei.jsonl -zap ../reports/zap-openemr.json
+//	go run . -nuclei ../reports/nuclei.jsonl -zap ../reports/zap-openemr.json -cloud ../reports/cloud.jsonl
 //
 // It writes ../reports/matrix.csv and ../reports/matrix.html.
 package main
@@ -15,6 +15,7 @@ func main() {
 	// Command-line options. flag.String returns a pointer, so we read the value with *nucleiPath.
 	nucleiPath := flag.String("nuclei", "", "Nuclei results file (-jsonl output)")
 	zapPath := flag.String("zap", "", "ZAP traditional JSON report (-J output)")
+	cloudPath := flag.String("cloud", "", "cloud findings from lab/cloud/check.sh")
 	outDir := flag.String("out", "../reports", "folder to write matrix.csv and matrix.html into")
 	flag.Parse()
 
@@ -40,8 +41,14 @@ func main() {
 		fmt.Printf("ZAP:    %d findings\n", len(f))
 		findings = append(findings, f...)
 	}
+	if *cloudPath != "" {
+		f, err := readCloud(*cloudPath)
+		check(err)
+		fmt.Printf("Cloud:  %d findings\n", len(f))
+		findings = append(findings, f...)
+	}
 	if len(findings) == 0 {
-		fmt.Println("No scan results given. Use -nuclei and/or -zap. Building a matrix from manual evidence only.")
+		fmt.Println("No scan results given. Use -nuclei, -zap and/or -cloud. Building a matrix from manual evidence only.")
 	}
 
 	// 3. Map findings to controls and write the reports.

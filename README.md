@@ -10,6 +10,7 @@ A simulated hospital network, assessed against the HIPAA Security Rule. Vulnerab
 - **Clinicians** use the EHR to chart visits and look up patients.
 - **Radiology** keeps X-rays in a PACS image server.
 - **Partner systems** (labs, pharmacies, insurers) pull records through a FHIR API.
+- **Nightly backups** go to the hospital's AWS account. Here that account is emulated locally by [Floci](https://floci.io).
 
 Each system was set up the quick way. That's how most real breaches start.
 
@@ -20,7 +21,14 @@ flowchart LR
   modality([X-ray machines]) -->|DICOM :4242| pacs[Orthanc<br>Radiology PACS]
   viewers([Radiologists]) -->|HTTP :8042| pacs
   partners([Labs, pharmacies, insurers]) -->|HTTP :8080| fhir[HAPI FHIR<br>health-data API]
+  fhir -->|nightly export| s3[(S3 bucket<br>harbor-point-backups)]
+  subgraph aws [AWS account, emulated by Floci :4566]
+    s3
+    kms[KMS key<br>for PHI]
+    iam[IAM users<br>backup-svc, it-admin]
+  end
   scanners{{nmap, Nuclei, OWASP ZAP}} -.->|assessment| ehr & pacs & fhir
+  cloudcheck{{cloud/check.sh}} -.->|assessment| aws
 ```
 
 `lab/seed/seed.sh` fills it with six synthetic patients and three synthetic X-rays. Every name, ID, birth date and phone number is made up; 555-01xx numbers are reserved for fiction.
@@ -34,11 +42,40 @@ flowchart LR
 | ![Orthanc PACS listing three patients' chest X-ray studies with no login](docs/screenshots/pacs-no-login.png) | ![FHIR API returning patient names, phone numbers and birth dates](docs/screenshots/fhir-patients-no-login.png) |
 | **Radiology PACS with no login.** Anyone can browse patients' names, IDs, birth dates and images. 164.312(a)(1) | **FHIR API with no authentication.** It returns names, phone numbers and birth dates to anyone who asks. 164.312(a)(1), (d) |
 
+### In the cloud
+
+| | |
+| --- | --- |
+| ![Floci console showing the harbor-point-backups bucket with versioning disabled and a nightly folder](docs/screenshots/cloud-backups-bucket.png) | ![A browser with no AWS credentials downloading the patient backup file as JSON](docs/screenshots/cloud-public-backup-download.png) |
+| **Backups bucket with versioning disabled.** Ransomware or a mistake can overwrite or delete the only copy. 164.308(a)(7)(ii)(A) | **Anyone can download the patient backup.** A browser with no AWS credentials fetches `harbor-point-backups/nightly/2026-12-01/patients.json`. 164.312(a)(1) |
+
+`lab/cloud/check.sh` audits the account with the AWS CLI. This is its real output against the lab:
+
+```text
+S3 buckets
+  low      S3 server access logging is off  (s3://harbor-point-audit-archive)
+  medium   S3 Block Public Access is turned off  (s3://harbor-point-backups)
+  high     S3 bucket policy makes the bucket public  (s3://harbor-point-backups)
+  high     Anyone can download objects without credentials  (http://localhost:4566/harbor-point-backups/nightly/2026-12-01/patients.json)
+  medium   S3 versioning is off: backups can be overwritten or deleted for good  (s3://harbor-point-backups)
+  low      S3 server access logging is off  (s3://harbor-point-backups)
+KMS keys
+  low      KMS key rotation is off  (kms:1376a5be-0dce-4056-b555-3db848f9f482)
+IAM users
+  high     IAM user has full admin rights (Action *)  (iam:user/backup-svc)
+  medium   IAM user can sign in to the console without MFA  (iam:user/it-admin)
+CloudTrail
+  medium   No CloudTrail trail: API activity is not retained  (cloudtrail)
+Wrote 10 findings to ../reports/cloud.jsonl
+```
+
+The `harbor-point-audit-archive` bucket was set up correctly for contrast: it passes the public-access and versioning checks, and only its access logging is off.
+
 ### The result: a compliance matrix
 
 ![Compliance matrix with each HIPAA safeguard, its evidence type and its status](docs/screenshots/compliance-matrix.png)
 
-This matrix was generated from the test sample data in `matrix/testdata`. Running the real scans produces the same report for the live lab.
+This matrix combines the cloud findings above with the Nuclei and ZAP sample data in `matrix/testdata`. Running the real scans produces the same report for the live lab.
 
 ## What's in it
 
@@ -48,6 +85,7 @@ This matrix was generated from the test sample data in `matrix/testdata`. Runnin
 | Asset inventory | nmap | 164.308(a)(1)(ii)(A) risk analysis |
 | Vulnerability scan | Nuclei | 164.312(a)(1) access control, (e)(1) transmission security |
 | Web app scan | OWASP ZAP baseline | 164.312(c)(1) integrity, (d) authentication |
+| Cloud account (`lab/cloud/`) | Floci (local AWS: S3, KMS, IAM, CloudTrail) and the AWS CLI | 164.308(a)(7) backups, 164.312(a)(2)(iv) encryption at rest, 164.312(b) audit controls |
 | Compliance matrix (`matrix/`) | Go, standard library only | Maps findings to 45 CFR 164.308 to 164.312 and NIST CSF 2.0 |
 
 ## How the mapping works
@@ -75,7 +113,11 @@ cd lab && docker compose up -d
 ```
 
 ```bash
-cd lab && sh seed/seed.sh
+cd lab && sh seed/seed.sh && sh cloud/setup.sh
+```
+
+```bash
+cd lab && sh cloud/check.sh
 ```
 
 ```bash
@@ -87,7 +129,7 @@ cd lab && docker compose --profile scan run --rm zap
 ```
 
 ```bash
-cd matrix && go run . -nuclei ../reports/nuclei.jsonl -zap ../reports/zap-openemr.json && open ../reports/matrix.html
+cd matrix && go run . -nuclei ../reports/nuclei.jsonl -zap ../reports/zap-openemr.json -cloud ../reports/cloud.jsonl && open ../reports/matrix.html
 ```
 
 The step-by-step walkthrough, with what every command does and why, is in [docs/LESSONS.md](docs/LESSONS.md).
@@ -101,7 +143,7 @@ Before trusting any scanner, confirm each finding by hand. That separates true p
 - what you should see
 - the HIPAA control it breaks
 
-It covers the hospital network: the open PACS, the default EHR password, cleartext logins, a self-signed certificate, unencrypted DICOM, the open FHIR API, the weak database password and missing security headers.
+It covers the hospital network: the open PACS, the default EHR password, cleartext logins, a self-signed certificate, unencrypted DICOM, the open FHIR API, the weak database password and missing security headers. It also covers the cloud account: the public backup bucket, the anonymous download, missing versioning, the over-privileged service account, the admin without MFA, the unrotated key and the missing audit trail.
 
 ## Docker or Podman
 

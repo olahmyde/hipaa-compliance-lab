@@ -143,8 +143,10 @@ go test
 ```
 
 ```bash
-go run . -nuclei ../reports/nuclei.jsonl -zap ../reports/zap-openemr.json
+go run . -nuclei ../reports/nuclei.jsonl -zap ../reports/zap-openemr.json -cloud ../reports/cloud.jsonl
 ```
+
+Leave off `-cloud` until you reach Lesson 7.
 
 ```bash
 open ../reports/matrix.html
@@ -202,3 +204,91 @@ Did `164.312(a)(1)` flip to met? Probably not: OpenEMR's default `admin` / `pass
 3. Run `docker compose up -d`, then re-scan.
 
 Save the before and after `matrix.html` files. That before/after comparison is what you show in interviews.
+
+---
+
+## Lesson 7: the hospital's cloud, with Floci
+
+Harbor Point sends nightly backups to AWS. Floci emulates that AWS account on your Mac at `localhost:4566`: real API calls, no bill, no real AWS keys.
+
+**1. Build the account with its mistakes:**
+
+```bash
+cd lab && sh cloud/setup.sh
+```
+
+Read `cloud/setup.sh` while it runs. Each numbered step is a mistake real teams make:
+- Block Public Access switched off "to share one file with a vendor"
+- a public bucket policy
+- versioning never enabled
+- a key that's never rotated
+- a service account with `Action: *`
+- an admin with no MFA
+- no CloudTrail trail
+
+Floci keeps everything in memory, so re-run this after restarting the `floci` container. It's safe to run twice.
+
+**2. Point your terminal at Floci:**
+
+```bash
+export AWS_ENDPOINT_URL=http://localhost:4566 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
+```
+
+`AWS_ENDPOINT_URL` is what keeps every `aws` command on your Mac instead of real Amazon. It applies to this terminal window only.
+
+**3. Look around like an attacker who found the bucket name:**
+
+```bash
+aws s3api get-bucket-policy-status --bucket harbor-point-backups
+```
+
+Look for `"IsPublic": true`.
+
+```bash
+curl -s http://localhost:4566/harbor-point-backups/nightly/2026-12-01/patients.json | head -30
+```
+
+That's an anonymous download: `curl` sends no AWS credentials at all, and you get the patient export anyway. Real breaches of this exact shape happen every year.
+
+**4. Look like a defender:**
+
+```bash
+aws iam get-user-policy --user-name backup-svc --policy-name do-everything
+```
+
+`"Action": "*"` means this account can do anything in the account, including deleting every backup. The principle of least privilege says it should only be able to write to one bucket.
+
+```bash
+aws cloudtrail lookup-events --max-results 5 --query 'Events[].EventName'
+```
+
+You'll see the calls you just made. That's the 90-day event history. But `aws cloudtrail describe-trails` returns an empty list, so nothing is kept long-term. HIPAA expects audit records you can examine later (164.312(b)).
+
+**5. Open the web console** at http://localhost:4500. Under Storage, open `harbor-point-backups`: Versioning says Disabled. Under Identity you'll see `backup-svc` and `it-admin`. The console doesn't show inline policies, which is a reminder that a console is not an audit; the CLI is.
+
+**6. Run the cloud audit and add it to the matrix:**
+
+```bash
+sh cloud/check.sh
+```
+
+```bash
+cd ../matrix && go run . -nuclei ../reports/nuclei.jsonl -zap ../reports/zap-openemr.json -cloud ../reports/cloud.jsonl
+```
+
+Three controls that were "Needs manual review" now have evidence: backups, encryption at rest and audit controls. Read `check.sh` too. It's the same idea as a commercial CSPM tool (cloud security posture management), just smaller.
+
+**7. Fix one and prove it:**
+
+```bash
+aws s3api put-bucket-versioning --bucket harbor-point-backups --versioning-configuration Status=Enabled
+```
+
+```bash
+sh ../lab/cloud/check.sh
+```
+
+The versioning finding is gone. 164.308(a)(7)(ii)(A) still shows Not met only if something else maps to it. Try fixing the public access next:
+- `aws s3api delete-bucket-policy --bucket harbor-point-backups`
+- then `aws s3api put-public-access-block` (look up its options)
+- then repeat the anonymous `curl` and expect `403`

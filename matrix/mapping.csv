@@ -35,3 +35,10 @@ cwe-497,164.308(a)(1)(ii)(B),System information exposed (e.g. server version ban
 cwe-525,164.308(a)(1)(ii)(B),Sensitive pages cached by the browser
 cwe-16,164.308(a)(1)(ii)(B),Configuration weakness
 tag:misconfig,164.308(a)(1)(ii)(B),Nuclei misconfiguration template
+tag:cloud-public,164.312(a)(1),Cloud storage readable by anyone
+tag:least-privilege,164.312(a)(1),Account has more rights than its job needs
+tag:mfa,164.312(d),Console sign-in without multi-factor authentication
+tag:encryption-at-rest,164.312(a)(2)(iv),Stored ePHI not encrypted
+tag:key-management,164.312(a)(2)(iv),Encryption key not rotated
+tag:backup,164.308(a)(7)(ii)(A),Backups not protected against overwrite or deletion
+tag:audit-logging,164.312(b),Activity not logged or not retained

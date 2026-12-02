@@ -58,6 +58,31 @@ services:
     ports:
       - "127.0.0.1:8080:8080"              # API at http://localhost:8080/fhir, no authentication
 
+  # ---- Cloud: Harbor Point's AWS account, emulated locally by Floci ----
+  # Set up the misconfigured cloud with: sh cloud/setup.sh
+  floci:
+    image: floci/floci:latest              # check floci.io/chronicle for a release tag and pin it
+    restart: unless-stopped
+    environment:
+      FLOCI_SERVICES_S3_ENFORCE_AUTH: "true"   # check S3 permissions like real AWS (off by default in Floci)
+    ports:
+      - "127.0.0.1:4566:4566"              # the AWS API endpoint (S3, KMS, IAM, CloudTrail, ...)
+    # No /var/run/docker.sock mount on purpose: it would give this container root-level control
+    # of the Docker host. Only EC2 and Lambda need it, and this lab doesn't use them.
+
+  floci-ui:
+    image: floci/floci-ui:latest
+    restart: unless-stopped
+    depends_on:
+      - floci
+    environment:
+      FLOCI_ENDPOINT: http://floci:4566    # the service name above, reached over the lab's network
+      AWS_ACCESS_KEY_ID: test              # Floci's fake keys; needed now that S3 checks credentials
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_REGION: us-east-1
+    ports:
+      - "127.0.0.1:4500:4500"              # web console: http://localhost:4500
+
   # ---- Scanner: OWASP ZAP baseline (passive) scan of the EHR ----
   # Only runs when asked: docker compose --profile scan run --rm zap
   zap:
