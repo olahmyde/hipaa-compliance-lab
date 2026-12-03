@@ -73,7 +73,35 @@ nmap -sV -p 4242,8042,8080,8081,8443 127.0.0.1 -oN ../reports/inventory.txt
 - `-p`: only the lab's ports. Scanning narrowly is faster and stays in scope.
 - `-oN`: save normal output to a file. That file is your evidence.
 
-Read `reports/inventory.txt`. Port 4242 is DICOM. Notice nothing in the scan says "encrypted". Unencrypted DICOM on a hospital network is common, and it's a 164.312(e)(1) transmission security problem.
+Read `reports/inventory.txt`. Here is what each line means, and what nmap gets wrong:
+
+| Port | nmap says | What it actually is |
+| --- | --- | --- |
+| 4242 | `vrml-multi-use?` | **DICOM**, the PACS's imaging protocol. The `?` means nmap is guessing from its list of common port numbers. |
+| 8042 | `fs-agent?` | **The PACS web interface** (Orthanc). The fingerprint gives it away: a `307` redirect to `ui/app/`. |
+| 8080 | `http Apache Tomcat` | **The FHIR API** (HAPI FHIR runs on Tomcat) |
+| 8081 | `http Apache httpd` | **The EHR** (OpenEMR) over plain HTTP |
+| 8443 | `ssl/http Apache httpd` | **The EHR** over HTTPS |
+
+**Lesson: a `?` after a service name means unconfirmed.** The scanner returned data but couldn't match it. An analyst verifies.
+
+The 4242 fingerprint begins with `\x07\0\0\0\0\x04`. In DICOM, message type `0x07` is an A-ABORT: the PACS hung up on nmap's probe because it wasn't speaking DICOM. To confirm, use nmap's protocol-specific script:
+
+```bash
+nmap --script dicom-ping -p 4242 127.0.0.1
+```
+
+You should see `DICOM Service Provider discovered!` and `Any AET is accepted (Insecure)`. That's two findings:
+- **Unencrypted DICOM:** images and patient details cross the network in the clear. 164.312(e)(1) transmission security.
+- **Any AET accepted:** an AET (Application Entity Title) is a DICOM device's name. The PACS accepts any name, so any device on the network can send or pull images. 164.312(a)(1) access control.
+
+**Did the inventory miss anything?** The lab also runs Floci's cloud API on 4566 and its console on 4500. A real inventory includes every system that touches ePHI, cloud included. Re-run with all seven ports:
+
+```bash
+nmap -sV -p 4242,4500,4566,8042,8080,8081,8443 127.0.0.1 -oN ../reports/inventory.txt
+```
+
+Then check items 5 and 6 in `docs/CHECKLIST.md`. They go with this lesson.
 
 ---
 
