@@ -41,7 +41,7 @@ OpenEMR installs itself on first start, which can take 3 to 5 minutes. Follow al
 sh seed/seed.sh
 ```
 
-This creates Harbor Point General Hospital with six synthetic patients in the FHIR API and three synthetic X-rays in the PACS. Open `seed/seed.sh` and notice what it never needed: a password or a token. Writing patient records with no login is itself a finding (row 8 in the README checklist). `seed/make_dicom.py` builds each X-ray file byte by byte, which is a good look at what a DICOM file actually contains: an image plus the patient's name, ID and birth date.
+This creates Harbor Point General Hospital: 250 synthetic patients with visits, diagnoses, vitals, prescriptions and allergies in the FHIR API, 80 imaging studies in the PACS, and the same patients in OpenEMR. It takes about 15 seconds. Read `seed/generate.py` to see how a realistic-looking dataset is built from a few name lists and a fixed random seed. Notice what it never needed: a password or a token. Writing patient records with no login is itself a finding (row 8 in the README checklist). `seed/make_dicom.py` builds each X-ray file byte by byte, which is a good look at what a DICOM file actually contains: an image plus the patient's name, ID and birth date.
 
 **Why ports start with `127.0.0.1`:** binding to localhost means only your Mac can reach these deliberately vulnerable apps, not anyone else on your Wi-Fi. That's network segmentation in one line, and it's how you keep a vulnerable lab from becoming a real risk.
 
@@ -245,7 +245,7 @@ aws s3api get-bucket-policy-status --bucket harbor-point-backups
 Look for `"IsPublic": true`.
 
 ```bash
-curl -s http://localhost:4566/harbor-point-backups/nightly/2026-12-01/patients.json | head -30
+curl -s http://localhost:4566/harbor-point-backups/nightly/2026-12-01/harbor-point-export.ndjson | head -3
 ```
 
 That's an anonymous download: `curl` sends no AWS credentials at all, and you get the patient export anyway. Real breaches of this exact shape happen every year.

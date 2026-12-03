@@ -26,11 +26,12 @@ aws s3api put-bucket-policy --bucket "$BACKUPS" --policy "{
                   \"Action\": \"s3:GetObject\", \"Resource\": \"arn:aws:s3:::$BACKUPS/*\"}]}"
 # Versioning was never turned on, so ransomware or a mistake can overwrite or delete the backups for good.
 
-echo "2. Last night's backup: an export of the (synthetic) patient records"
-if curl -sf "http://localhost:8080/fhir/Patient?_count=100" -o "$tmp/patients.json"; then :; else
-  echo '{"resourceType":"Bundle","note":"FHIR API was not running; placeholder backup"}' > "$tmp/patients.json"
+echo "2. Last night's backup: a bulk export of every (synthetic) patient record"
+# NDJSON, one record per line: the format of a FHIR bulk export.
+if ! python3 "$(dirname "$0")/../seed/generate.py" --export "$tmp/harbor-point-export.ndjson"; then
+  echo '{"resourceType":"Bundle","note":"FHIR API was not running; placeholder backup"}' > "$tmp/harbor-point-export.ndjson"
 fi
-aws s3 cp "$tmp/patients.json" "s3://$BACKUPS/nightly/2026-12-01/patients.json" --quiet
+aws s3 cp "$tmp/harbor-point-export.ndjson" "s3://$BACKUPS/nightly/2026-12-01/harbor-point-export.ndjson" --content-type "text/plain; charset=utf-8" --quiet
 
 echo "3. Audit archive bucket, set up correctly (for contrast)"
 aws s3api create-bucket --bucket "$ARCHIVE" >/dev/null 2>&1 || true

@@ -31,7 +31,16 @@ flowchart LR
   cloudcheck{{cloud/check.sh}} -.->|assessment| aws
 ```
 
-`lab/seed/seed.sh` fills it with six synthetic patients and three synthetic X-rays. Every name, ID, birth date and phone number is made up; 555-01xx numbers are reserved for fiction.
+`lab/seed/seed.sh` fills it with a synthetic patient population (Python standard library, same result every run):
+
+| System | Synthetic data |
+| --- | --- |
+| FHIR API | 250 patients, 24 staff, 764 visits, 413 diagnoses (ICD-10), 3,203 vitals and labs (LOINC), 355 prescriptions, 51 allergies |
+| PACS | 80 imaging studies (X-ray, CT, MRI, ultrasound, mammography), 190 images |
+| EHR (OpenEMR) | The same 250 patients |
+| Cloud backup | A 1,069-record bulk export of patients, diagnoses, prescriptions and allergies |
+
+Every name, ID, birth date, address, email and phone number is made up. Phone numbers use 555-0100 to 555-0199, which are reserved for fiction. Want more? `python3 seed/generate.py --patients 1000 --studies 300`.
 
 ### What an attacker would see
 
@@ -39,15 +48,16 @@ flowchart LR
 | --- | --- |
 | ![OpenEMR login page served over plain HTTP](docs/screenshots/ehr-login.png) | ![OpenEMR logged in as Administrator using the default admin and pass credentials](docs/screenshots/ehr-logged-in-default-password.png) |
 | **EHR login over plain HTTP.** The password crosses the network unencrypted. 164.312(e)(1) | **Logged in as Administrator with `admin` / `pass`,** the install default. 164.312(a)(1), (d) |
-| ![Orthanc PACS listing three patients' chest X-ray studies with no login](docs/screenshots/pacs-no-login.png) | ![FHIR API returning patient names, phone numbers and birth dates](docs/screenshots/fhir-patients-no-login.png) |
-| **Radiology PACS with no login.** Anyone can browse patients' names, IDs, birth dates and images. 164.312(a)(1) | **FHIR API with no authentication.** It returns names, phone numbers and birth dates to anyone who asks. 164.312(a)(1), (d) |
+| ![OpenEMR patient finder listing 250 patients with phone numbers, birth dates and record numbers](docs/screenshots/ehr-patient-finder.png) | ![FHIR API returning patient names, phone numbers and birth dates](docs/screenshots/fhir-patients-no-login.png) |
+| **What the default password unlocks:** all 250 patient records in the EHR. 164.312(a)(1) | **FHIR API with no authentication.** It returns names, phone numbers, emails and addresses to anyone who asks. 164.312(a)(1), (d) |
+| ![Orthanc PACS listing imaging studies with patient names, IDs and birth dates, no login](docs/screenshots/pacs-no-login.png) | ![A browser with no AWS credentials displaying the patient backup file](docs/screenshots/cloud-public-backup-download.png) |
+| **Radiology PACS with no login.** 80 studies, each carrying the patient's name, ID and birth date. 164.312(a)(1) | **The cloud backup, opened by anyone.** Every patient's name, phone, email, birth date and address. 164.312(a)(1) |
 
 ### In the cloud
 
-| | |
-| --- | --- |
-| ![Floci console showing the harbor-point-backups bucket with versioning disabled and a nightly folder](docs/screenshots/cloud-backups-bucket.png) | ![A browser with no AWS credentials downloading the patient backup file as JSON](docs/screenshots/cloud-public-backup-download.png) |
-| **Backups bucket with versioning disabled.** Ransomware or a mistake can overwrite or delete the only copy. 164.308(a)(7)(ii)(A) | **Anyone can download the patient backup.** A browser with no AWS credentials fetches `harbor-point-backups/nightly/2026-12-01/patients.json`. 164.312(a)(1) |
+![Floci console showing the harbor-point-backups bucket with versioning disabled and a nightly folder](docs/screenshots/cloud-backups-bucket.png)
+
+**The backups bucket in the Floci console.** Versioning is disabled, so ransomware or a mistake can overwrite or delete the only copy (164.308(a)(7)(ii)(A)). The bucket is also public, which is why the export above opens for anyone.
 
 `lab/cloud/check.sh` audits the account with the AWS CLI. This is its real output against the lab:
 
@@ -56,7 +66,7 @@ S3 buckets
   low      S3 server access logging is off  (s3://harbor-point-audit-archive)
   medium   S3 Block Public Access is turned off  (s3://harbor-point-backups)
   high     S3 bucket policy makes the bucket public  (s3://harbor-point-backups)
-  high     Anyone can download objects without credentials  (http://localhost:4566/harbor-point-backups/nightly/2026-12-01/patients.json)
+  high     Anyone can download objects without credentials  (http://localhost:4566/harbor-point-backups/nightly/2026-12-01/harbor-point-export.ndjson)
   medium   S3 versioning is off: backups can be overwritten or deleted for good  (s3://harbor-point-backups)
   low      S3 server access logging is off  (s3://harbor-point-backups)
 KMS keys

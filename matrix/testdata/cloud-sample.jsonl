@@ -1,7 +1,7 @@
 {"tool":"cloudcheck","name":"S3 server access logging is off","severity":"low","location":"s3://harbor-point-audit-archive","tags":["audit-logging"]}
 {"tool":"cloudcheck","name":"S3 Block Public Access is turned off","severity":"medium","location":"s3://harbor-point-backups","tags":["cloud-public"]}
 {"tool":"cloudcheck","name":"S3 bucket policy makes the bucket public","severity":"high","location":"s3://harbor-point-backups","tags":["cloud-public"]}
-{"tool":"cloudcheck","name":"Anyone can download objects without credentials","severity":"high","location":"http://localhost:4566/harbor-point-backups/nightly/2026-12-01/patients.json","tags":["cloud-public"]}
+{"tool":"cloudcheck","name":"Anyone can download objects without credentials","severity":"high","location":"http://localhost:4566/harbor-point-backups/nightly/2026-12-01/harbor-point-export.ndjson","tags":["cloud-public"]}
 {"tool":"cloudcheck","name":"S3 versioning is off: backups can be overwritten or deleted for good","severity":"medium","location":"s3://harbor-point-backups","tags":["backup"]}
 {"tool":"cloudcheck","name":"S3 server access logging is off","severity":"low","location":"s3://harbor-point-backups","tags":["audit-logging"]}
 {"tool":"cloudcheck","name":"KMS key rotation is off","severity":"low","location":"kms:1376a5be-0dce-4056-b555-3db848f9f482","tags":["key-management"]}

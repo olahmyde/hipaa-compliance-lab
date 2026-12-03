@@ -12,12 +12,12 @@ Start the lab first: `cd lab && docker compose up -d`, then `sh seed/seed.sh`.
 
 ## Hospital network
 
-- [ ] **1. PACS has no login** (covered in Lesson 1)
+- [x] **1. PACS has no login** (covered in Lesson 1)
   - Check: `curl -s http://localhost:8042/system`, then open http://localhost:8042
   - Expect: server details and the patient list, with no password prompt
   - HIPAA: 164.312(a)(1) access control
 
-- [ ] **2. EHR default admin password** (covered in Lesson 1)
+- [x] **2. EHR default admin password** (covered in Lesson 1)
   - Check: log in at http://localhost:8081 with `admin` / `pass`
   - Expect: you're in as Administrator
   - HIPAA: 164.312(a)(1) access control, 164.312(d) authentication
@@ -77,7 +77,7 @@ Run `cd lab && sh cloud/setup.sh` first, and set the variables from Lesson 7, st
   - HIPAA: 164.312(a)(1) access control
 
 - [ ] **12. Anyone can download the patient backup**
-  - Check: `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4566/harbor-point-backups/nightly/2026-12-01/patients.json`
+  - Check: `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4566/harbor-point-backups/nightly/2026-12-01/harbor-point-export.ndjson`
   - Expect: `200`, with no credentials sent
   - HIPAA: 164.312(a)(1). In real life this is a reportable breach under the HITECH Breach Notification Rule.
 
