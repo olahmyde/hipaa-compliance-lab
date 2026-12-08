@@ -18,23 +18,23 @@ Start the lab first: `cd lab && docker compose up -d`, then `sh seed/seed.sh`.
   - Expect: you're in as Administrator
   - HIPAA: 164.312(a)(1) access control, 164.312(d) authentication
 
-- [ ] **3. EHR login over plain HTTP** (any time after Lesson 1)
+- [x] **3. EHR login over plain HTTP** (any time after Lesson 1)
   - Check: run `sudo tcpdump -i lo0 -A port 8081`, then log in from a browser. Ctrl+C stops the capture.
   - Expect: your password in readable text in the capture
   - HIPAA: 164.312(e)(1) transmission security
   - Why: anyone on the network path sees what `tcpdump` shows. `lo0` is the loopback interface, used because the lab only listens on localhost.
 
-- [ ] **4. Self-signed certificate on 8443** (any time; Nuclei may also flag it in Lesson 3)
+- [x] **4. Self-signed certificate on 8443** (any time; Nuclei may also flag it in Lesson 3)
   - Check: `openssl s_client -connect localhost:8443 </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates`
   - Expect: subject and issuer are the same, meaning nobody trusted vouched for the certificate
   - HIPAA: 164.312(e)(1)
 
-- [ ] **5. TLS versions and ciphers** (Lesson 2)
+- [x] **5. TLS versions and ciphers** (Lesson 2)
   - Check: `nmap --script ssl-enum-ciphers -p 8443 127.0.0.1`
   - Expect: the enabled TLS versions and a grade for each cipher. Anything below TLS 1.2 is a finding.
   - HIPAA: 164.312(e)(1)
 
-- [ ] **6. DICOM: unencrypted, and any device accepted** (Lesson 2)
+- [x] **6. DICOM: unencrypted, and any device accepted** (Lesson 2)
   - Check: `nmap -sV -p 4242 127.0.0.1`, then `nmap --script dicom-ping -p 4242 127.0.0.1`
   - Expect from `-sV`: the port shows as something like `vrml-multi-use?`. nmap's quick scan doesn't recognise DICOM, and the name it prints is just a guess from the port number. The fingerprint begins `\x07\0\0\0\0\x04`; `0x07` is a DICOM A-ABORT message, which is the PACS refusing nmap's non-DICOM probe.
   - Expect from `dicom-ping`: `DICOM Service Provider discovered!` and `Any AET is accepted (Insecure)`
@@ -43,12 +43,12 @@ Start the lab first: `cd lab && docker compose up -d`, then `sh seed/seed.sh`.
     - Any AET (Application Entity Title, a DICOM device's name) is accepted, so any device on the network can send or retrieve images. 164.312(a)(1) access control.
     - Lesson: a scanner's default output can miss what a protocol-specific script finds.
 
-- [ ] **7. FHIR API readable with no login** (any time; Nuclei in Lesson 3)
+- [x] **7. FHIR API readable with no login** (any time; Nuclei in Lesson 3)
   - Check: `curl -s http://localhost:8080/fhir/Patient`
   - Expect: patient names, birth dates and phone numbers, with no token asked for
   - HIPAA: 164.312(a)(1), 164.312(d)
 
-- [ ] **8. FHIR API writable with no login** (Lesson 1: the seed script does exactly this)
+- [x] **8. FHIR API writable with no login** (Lesson 1: the seed script does exactly this)
   - Check:
     ```bash
     curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:8080/fhir/Patient -H "Content-Type: application/fhir+json" -d '{"resourceType":"Patient","name":[{"family":"Testpatient","given":["Lab"]}]}'
@@ -56,16 +56,24 @@ Start the lab first: `cd lab && docker compose up -d`, then `sh seed/seed.sh`.
   - Expect: `201`, meaning anyone can create, and so tamper with, patient records
   - HIPAA: 164.312(c)(1) integrity
 
-- [ ] **9. Weak database root password** (any time after Lesson 1)
+- [x] **9. Weak database root password** (any time after Lesson 1)
   - Check: `cd lab && docker compose exec ehr-db mariadb -uroot -proot -e "select user();"`
   - Expect: you're in as root
   - HIPAA: 164.312(a)(1)
   - Why it's lower risk: the database has no port open to your Mac, so only the EHR container can reach it. Network segmentation is acting as a **compensating control**. It's still a finding.
 
-- [ ] **10. Missing security headers, cookie flags, version leak** (Lesson 4, ZAP)
-  - Check: `curl -sI http://localhost:8081/interface/login/login.php`
-  - Expect: no `X-Frame-Options` or `Content-Security-Policy` header, cookies without `Secure` or `HttpOnly`, and a `Server:` header revealing a version
-  - HIPAA: 164.308(a)(1)(ii)(B) risk management, 164.312(d)
+- [x] **10. Weak security headers and session cookie flags** (Lesson 4, ZAP)
+  - Check the login page: `curl -sI http://localhost:8081/interface/login/login.php`
+  - Then a page after login: `curl -sI "http://localhost:8081/interface/main/main_screen.php?auth=login&site=default"`
+  - Expect:
+    - The `OpenEMR` session cookie has no `HttpOnly` flag, so JavaScript can read it. ZAP: "Cookie No HttpOnly Flag" (CWE-1004).
+    - The login page *does* send `X-Frame-Options: DENY`, but the second page sends neither it nor a CSP. ZAP: "Missing Anti-clickjacking Header" (CWE-1021).
+    - Where a `Content-Security-Policy` exists it is weak (`unsafe-inline`, wildcards). ZAP: several "CSP" alerts (CWE-693).
+    - No anti-CSRF tokens on some forms. ZAP: "Absence of Anti-CSRF Tokens" (CWE-352).
+  - Not a finding: the `Server:` header says only `Apache`, with no version number. Record that you checked it.
+  - About `Secure`: cookies lack it because the site runs over plain HTTP. That belongs to item 3, and ZAP only reports it on HTTPS.
+  - HIPAA: 164.308(a)(1)(ii)(B) risk management, 164.312(d) authentication, 164.312(c)(1) integrity (CSRF)
+  - Lesson: a header can be present on one page and missing on the next. Check more than one page before you write a finding.
 
 ## Cloud account (Floci)
 

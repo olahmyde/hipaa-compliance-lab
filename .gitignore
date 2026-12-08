@@ -3,3 +3,4 @@ reports/*
 !reports/.gitkeep
 /matrix/matrix
 .DS_Store
+__pycache__/
