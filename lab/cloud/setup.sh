@@ -57,6 +57,9 @@ fi
 echo "6. IT admin with console access and no MFA"
 aws iam create-user --user-name it-admin >/dev/null 2>&1 || true
 aws iam create-login-profile --user-name it-admin --password 'Harbor-Point-2026!' >/dev/null 2>&1 || true
+# Full admin rights through AWS's own managed policy. Combined with a password and no MFA,
+# one phished password gives an attacker the whole account.
+aws iam attach-user-policy --user-name it-admin --policy-arn arn:aws:iam::aws:policy/AdministratorAccess
 
 echo "7. CloudTrail: no trail created"
 # AWS keeps 90 days of event history on its own, but without a trail nothing is retained after that.

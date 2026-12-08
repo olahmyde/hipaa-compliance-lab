@@ -58,7 +58,12 @@ for u in $(aws iam list-users --query 'Users[].UserName' --output text); do
   done
   if aws iam get-login-profile --user-name "$u" >/dev/null 2>&1 \
      && [ "$(aws iam list-mfa-devices --user-name "$u" --query 'length(MFADevices)' --output text)" = "0" ]; then
-    emit "IAM user can sign in to the console without MFA" medium "iam:user/$u" mfa
+    # An admin without MFA is worse than an ordinary user without MFA, so rate it higher.
+    if aws iam list-attached-user-policies --user-name "$u" --query 'AttachedPolicies[].PolicyName' --output text | grep -q AdministratorAccess; then
+      emit "Admin user can sign in to the console without MFA" high "iam:user/$u" mfa
+    else
+      emit "IAM user can sign in to the console without MFA" medium "iam:user/$u" mfa
+    fi
   fi
 done
 

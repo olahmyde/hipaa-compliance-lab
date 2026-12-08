@@ -79,12 +79,12 @@ Start the lab first: `cd lab && docker compose up -d`, then `sh seed/seed.sh`.
 
 Run `cd lab && sh cloud/setup.sh` first, and set the variables from Lesson 7, step 2, in your terminal.
 
-- [ ] **11. Backup bucket is public** (Lesson 7)
+- [x] **11. Backup bucket is public** (Lesson 7)
   - Check: `aws s3api get-bucket-policy-status --bucket harbor-point-backups`
   - Expect: `"IsPublic": true`
   - HIPAA: 164.312(a)(1) access control
 
-- [ ] **12. Anyone can download the patient backup** (Lesson 7)
+- [x] **12. Anyone can download the patient backup** (Lesson 7)
   - Check: `curl -s -o /dev/null -w "%{http_code}\n" http://localhost:4566/harbor-point-backups/nightly/2026-12-01/harbor-point-export.ndjson`
   - Expect: `200`, with no credentials sent
   - HIPAA: 164.312(a)(1). In real life this is a reportable breach under the HITECH Breach Notification Rule.
@@ -100,9 +100,13 @@ Run `cd lab && sh cloud/setup.sh` first, and set the variables from Lesson 7, st
   - HIPAA: 164.312(a)(1), least privilege
 
 - [ ] **15. Admin console login without MFA** (Lesson 7)
-  - Check: `aws iam list-mfa-devices --user-name it-admin`
-  - Expect: an empty `MFADevices` list
-  - HIPAA: 164.312(d) authentication
+  - Check what it can do: `aws iam list-attached-user-policies --user-name it-admin`
+  - Expect: `AdministratorAccess`, AWS's managed policy for full control of the account
+  - Then check how it signs in: `aws iam get-login-profile --user-name it-admin`, then `aws iam list-mfa-devices --user-name it-admin`
+  - Expect: a login profile (a console password) and an empty `MFADevices` list
+  - Why it's high risk: full admin rights, a password login and no MFA together mean one phished password hands over the whole account
+  - Tip: list, then get. `list-user-policies` (inline), `list-attached-user-policies` (managed) and `list-groups-for-user` show where a user's permissions come from. `get-user-policy` needs a name you found by listing.
+  - HIPAA: 164.312(d) authentication, 164.312(a)(1) access control
 
 - [ ] **16. Encryption key never rotated** (Lesson 7)
   - Check: `aws kms get-key-rotation-status --key-id $(aws kms describe-key --key-id alias/harbor-point-phi --query KeyMetadata.KeyId --output text)`

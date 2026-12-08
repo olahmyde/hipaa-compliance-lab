@@ -73,7 +73,7 @@ KMS keys
   low      KMS key rotation is off  (kms:1376a5be-0dce-4056-b555-3db848f9f482)
 IAM users
   high     IAM user has full admin rights (Action *)  (iam:user/backup-svc)
-  medium   IAM user can sign in to the console without MFA  (iam:user/it-admin)
+  high     Admin user can sign in to the console without MFA  (iam:user/it-admin)
 CloudTrail
   medium   No CloudTrail trail: API activity is not retained  (cloudtrail)
 Wrote 10 findings to ../reports/cloud.jsonl
