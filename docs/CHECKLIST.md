@@ -89,17 +89,17 @@ Run `cd lab && sh cloud/setup.sh` first, and set the variables from Lesson 7, st
   - Expect: `200`, with no credentials sent
   - HIPAA: 164.312(a)(1). In real life this is a reportable breach under the HITECH Breach Notification Rule.
 
-- [ ] **13. Backups can be overwritten or deleted** (Lesson 7)
+- [x] **13. Backups can be overwritten or deleted** (Lesson 7)
   - Check: `aws s3api get-bucket-versioning --bucket harbor-point-backups`
   - Expect: an empty response (versioning was never enabled)
   - HIPAA: 164.308(a)(7)(ii)(A) data backup plan
 
-- [ ] **14. Service account with full admin rights** (Lesson 7)
+- [x] **14. Service account with full admin rights** (Lesson 7)
   - Check: `aws iam get-user-policy --user-name backup-svc --policy-name do-everything`
   - Expect: `"Action": "*"` and `"Resource": "*"`
   - HIPAA: 164.312(a)(1), least privilege
 
-- [ ] **15. Admin console login without MFA** (Lesson 7)
+- [x] **15. Admin console login without MFA** (Lesson 7)
   - Check what it can do: `aws iam list-attached-user-policies --user-name it-admin`
   - Expect: `AdministratorAccess`, AWS's managed policy for full control of the account
   - Then check how it signs in: `aws iam get-login-profile --user-name it-admin`, then `aws iam list-mfa-devices --user-name it-admin`
@@ -108,13 +108,13 @@ Run `cd lab && sh cloud/setup.sh` first, and set the variables from Lesson 7, st
   - Tip: list, then get. `list-user-policies` (inline), `list-attached-user-policies` (managed) and `list-groups-for-user` show where a user's permissions come from. `get-user-policy` needs a name you found by listing.
   - HIPAA: 164.312(d) authentication, 164.312(a)(1) access control
 
-- [ ] **16. Encryption key never rotated** (Lesson 7)
+- [x] **16. Encryption key never rotated** (Lesson 7)
   - Check: `aws kms get-key-rotation-status --key-id $(aws kms describe-key --key-id alias/harbor-point-phi --query KeyMetadata.KeyId --output text)`
   - Expect: `"KeyRotationEnabled": false`
   - Why the nested command: this call only accepts a key ID, not an alias. `describe-key` turns the alias into the ID first.
   - HIPAA: 164.312(a)(2)(iv) encryption at rest
 
-- [ ] **17. No audit trail kept** (Lesson 7)
+- [x] **17. No audit trail kept** (Lesson 7)
   - Check: `aws cloudtrail describe-trails`
   - Expect: `"trailList": []`
   - HIPAA: 164.312(b) audit controls
@@ -123,6 +123,6 @@ Run `cd lab && sh cloud/setup.sh` first, and set the variables from Lesson 7, st
 
 After Lessons 3 and 4, go back through the list:
 
-- [ ] Which items did Nuclei catch?
-- [ ] Which did ZAP catch?
-- [ ] Which did neither catch? Items 3 and 9 are the likely misses. Note why: they need a packet capture or credentials, which scanners don't do by default.
+- [x] Which items did Nuclei catch?
+- [x] Which did ZAP catch?
+- [x] Which did neither catch? Items 3 and 9 are the likely misses. Note why: they need a packet capture or credentials, which scanners don't do by default.
